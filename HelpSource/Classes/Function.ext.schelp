@@ -4,9 +4,9 @@ SUBSECTION:: szlib
 
 METHOD:: partialApplication
 Returns a new function with some of the receiver's named arguments already
-bound, provided by the link::Overviews/szlib:: quark. The returned function
-takes only the arguments that were emphasis::not:: supplied here, and forwards
-them -- along with the bound values -- to the original function.
+bound. The returned function takes only the arguments that were emphasis::not::
+supplied here, and forwards them -- along with the bound values -- to the
+original function.
 
 ARGUMENT:: ... args
 Keyword arguments naming the receiver's arguments to pre-bind, e.g.
