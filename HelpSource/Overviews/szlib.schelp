@@ -1,0 +1,69 @@
+TITLE:: szlib
+summary:: Small shared utility extensions used across scztt quarks.
+categories:: Libraries
+related:: Classes/Object, Classes/Function
+
+DESCRIPTION::
+
+szlib is a catch-all quark for tiny, dependency-free utility extensions that
+several other scztt quarks rely on. It exists so those utilities live in exactly
+one place and can be declared as a shared dependency, rather than being copied
+into each quark.
+
+Everything here is added as extension methods on existing classes. If another
+quark or your own class library defines a method with the same name, you will get
+a duplicate-method compile error -- keep each definition in exactly one place.
+
+SECTION:: Function.partialApplication
+
+Returns a new function with some of the receiver's named arguments already bound.
+The returned function takes only the arguments that were emphasis::not:: supplied,
+and forwards them -- along with the bound values -- to the original function.
+
+code::
+f = { |a, b, c| [a, b, c] };
+g = f.partialApplication(a: 1, c: 3);  // g expects only `b`
+
+g.(b: 2);   // => [ 1, 2, 3 ]
+g.(20);     // => [ 1, 20, 3 ]  (positional fills the remaining arg)
+::
+
+Bindings are looked up by argument name, so they must be passed as keyword
+arguments. Any argument not bound keeps the original function's default value:
+
+code::
+f = { |a = 10, b = 20| a + b };
+g = f.partialApplication(b: 5);
+g.value;    // => 15   (a defaults to 10)
+::
+
+SECTION:: Object.assertChannels
+
+A defensive shape check for signals and arrays. Throws an exception if the
+receiver's shape (link::Classes/SequenceableCollection#-shape::) does not match
+the dimensions passed as arguments. Returns the receiver unchanged on success, so
+it can be dropped inline into a signal chain.
+
+The check is against code::this.asArray.shape::, so a single (mono) channel is
+shape code::[1]:: -- use code::assertChannels(1):: for mono, code::assertChannels(2)::
+for stereo, and so on.
+
+code::
+// a stereo signal must stay stereo
+sig = SinOsc.ar([440, 550]).assertChannels(2);
+
+// catch an accidental channel-count change
+(
+{
+	var sig = SinOsc.ar([440, 550, 660]);
+	sig = sig.sum;               // now mono!
+	sig.assertChannels(3);       // throws: Expected array of shape [ 3 ] (array is [ 1 ])
+}.value;
+)
+::
+
+SECTION:: See also
+
+The same documentation is attached to the individual methods via
+link::Classes/Function#-partialApplication:: and
+link::Classes/Object#-assertChannels::.

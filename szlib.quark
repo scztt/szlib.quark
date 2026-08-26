@@ -1,0 +1,15 @@
+(
+          name: "szlib",
+       summary: "Small shared utility extensions used across scztt quarks.",
+        author: "scott@artificia.org",
+     copyright: "Frank Scott Carver, 2026",
+       license: "MIT",
+       version: "0.1.0",
+          test: "Test/szlib_unittest.scd",
+           url: "https://github.com/scztt/szlib.quark",
+  dependencies: [
+
+                ],
+  isCompatible: true,
+         since: "2026"
+)

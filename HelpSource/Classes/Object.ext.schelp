@@ -1,0 +1,33 @@
+INSTANCEMETHODS::
+
+SUBSECTION:: szlib
+
+METHOD:: assertChannels
+A defensive shape check for signals and arrays, provided by the
+link::Overviews/szlib:: quark. Throws an exception if the receiver's shape
+(as given by link::Classes/SequenceableCollection#-shape::) does not match the
+expected dimensions passed as arguments. Returns the receiver unchanged on
+success, so it can be dropped inline into a signal chain.
+
+ARGUMENT:: ... args
+The expected shape, one integer per dimension. The check is against
+code::this.asArray.shape::, so a single (mono) channel is shape code::[1]:: --
+use code::assertChannels(1):: for a mono signal, code::assertChannels(2):: for
+stereo, and so on.
+
+returns:: The receiver, unchanged.
+
+DISCUSSION::
+code::
+// a stereo signal must stay stereo
+sig = SinOsc.ar([440, 550]).assertChannels(2);
+
+// catch an accidental channel-count change
+(
+{
+	var sig = SinOsc.ar([440, 550, 660]);
+	sig = sig.sum;               // now mono!
+	sig.assertChannels(3);       // throws: Expected array of shape [ 3 ] (array is [ 1 ])
+}.value;
+)
+::

@@ -1,0 +1,33 @@
+INSTANCEMETHODS::
+
+SUBSECTION:: szlib
+
+METHOD:: partialApplication
+Returns a new function with some of the receiver's named arguments already
+bound, provided by the link::Overviews/szlib:: quark. The returned function
+takes only the arguments that were emphasis::not:: supplied here, and forwards
+them -- along with the bound values -- to the original function.
+
+ARGUMENT:: ... args
+Keyword arguments naming the receiver's arguments to pre-bind, e.g.
+code::f.partialApplication(a: 1, c: 3)::. Values are matched to the receiver's
+argument names, so only keyword arguments are accepted. Any argument not bound
+here falls back to the original function's default value.
+
+returns:: A new link::Classes/Function:: expecting the remaining, unbound arguments.
+
+DISCUSSION::
+code::
+f = { |a, b, c| [a, b, c] };
+g = f.partialApplication(a: 1, c: 3);  // g expects only `b`
+
+g.(b: 2);   // => [ 1, 2, 3 ]
+g.(20);     // => [ 1, 20, 3 ]  (positional fills the remaining arg)
+::
+
+Unbound arguments keep the original defaults:
+code::
+f = { |a = 10, b = 20| a + b };
+g = f.partialApplication(b: 5);
+g.value;    // => 15   (a defaults to 10)
+::
