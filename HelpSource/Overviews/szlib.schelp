@@ -28,8 +28,9 @@ g.(b: 2);   // => [ 1, 2, 3 ]
 g.(20);     // => [ 1, 20, 3 ]  (positional fills the remaining arg)
 ::
 
-Bindings are looked up by argument name, so they must be passed as keyword
-arguments. Any argument not bound keeps the original function's default value:
+Bindings may be given positionally (mapped onto the receiver's argument names in
+order) or by keyword; keyword bindings override positional ones. Any argument not
+bound keeps the original function's default value:
 
 code::
 f = { |a = 10, b = 20| a + b };

@@ -23,6 +23,21 @@ UnitTest2("szlib", { |test|
 			var g = f.partialApplication(a: 1, b: 2, c: 3);
 			test.equals(g.value, [1, 2, 3], "fully-applied function needs no args");
 		};
+
+		test.section("positional bindings map onto arg names in order") {
+			var g = f.partialApplication(1);
+			test.equals(g.(b: 2, c: 3), [1, 2, 3], "first positional binds `a`");
+		};
+
+		test.section("mixes positional and keyword bindings") {
+			var g = f.partialApplication(1, c: 3);
+			test.equals(g.(20), [1, 20, 3], "a=1 positional, c=3 keyword, b filled at call");
+		};
+
+		test.section("keyword bindings override positional ones") {
+			var g = f.partialApplication(1, a: 99);
+			test.equals(g.(b: 2, c: 3), [99, 2, 3], "keyword `a` wins over positional");
+		};
 	};
 
 	test.section("Object.assertChannels") {

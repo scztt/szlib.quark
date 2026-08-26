@@ -9,10 +9,11 @@ supplied here, and forwards them -- along with the bound values -- to the
 original function.
 
 ARGUMENT:: ... args
-Keyword arguments naming the receiver's arguments to pre-bind, e.g.
-code::f.partialApplication(a: 1, c: 3)::. Values are matched to the receiver's
-argument names, so only keyword arguments are accepted. Any argument not bound
-here falls back to the original function's default value.
+The receiver's arguments to pre-bind. May be given positionally (mapped onto the
+receiver's argument names in order, e.g. code::f.partialApplication(1, 2)::) or by
+keyword (e.g. code::f.partialApplication(a: 1, c: 3)::); keyword bindings override
+positional ones. Any argument not bound here falls back to the original
+function's default value.
 
 returns:: A new link::Classes/Function:: expecting the remaining, unbound arguments.
 

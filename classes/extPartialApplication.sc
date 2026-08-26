@@ -10,24 +10,33 @@ here, and forwards them (along with the bound values) to the original.
 	g.(b: 2);                              // => [1, 2, 3]
 	g.(20);                                // => [1, 20, 3]
 
-Bindings are looked up by argument name, so they must be passed as keyword
-arguments. Unbound arguments fall back to the original function's default
-values.
+Bindings may be supplied positionally (mapped onto the receiver's argument
+names in order) or by keyword; keyword bindings override positional ones.
+Unbound arguments fall back to the original function's default values.
 
-Implementation note: a method whose only variadic parameter is `...args`
-silently DROPS keyword arguments -- they are only captured by a trailing
-`kwargs` parameter. So the bindings arrive in `kwargs` (a flat [\name, val, ...]
-pair array), not in `args`.
+	f.partialApplication(1).(b: 2, c: 3);  // a=1 positionally => [1, 2, 3]
+	f.partialApplication(1, c: 3).(20);    // a=1, c=3; b=20   => [1, 20, 3]
+
+Implementation note: keyword arguments are only captured by a trailing `kwargs`
+parameter -- a lone `...args` would silently DROP them. So positional bindings
+arrive in `args` and keyword bindings in `kwargs` (a flat [\name, val, ...] pair
+array).
 */
 + Function {
 	partialApplication {
 		|...args, kwargs|
 		var innerFunc = this;
-		var boundArgs = (kwargs ? []).asDict;
+		var argNames = innerFunc.def.argNames.asArray;
+		var boundArgs = ();
+		var remaining;
+
+		// positional bindings map onto the receiver's arg names in order
+		args.do { |value, i| argNames[i] !? { boundArgs[argNames[i]] = value } };
+		// keyword bindings bind by name and override any positional
+		(kwargs ? []).pairsDo { |name, value| boundArgs[name] = value };
+
 		// argument names the caller still needs to supply, in original order
-		var remaining = innerFunc.def.argNames.asArray.reject { |name|
-			boundArgs.includesKey(name)
-		};
+		remaining = argNames.reject { |name| boundArgs.includesKey(name) };
 
 		^{
 			|...callArgs, callKwargs|
