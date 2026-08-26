@@ -22,29 +22,24 @@ pair array), not in `args`.
 + Function {
 	partialApplication {
 		|...args, kwargs|
-		var factory, argNames, boundArgs;
+		var innerFunc = this;
+		var boundArgs = (kwargs ? []).asDict;
+		// argument names the caller still needs to supply, in original order
+		var remaining = innerFunc.def.argNames.asArray.reject { |name|
+			boundArgs.includesKey(name)
+		};
 
-		// keyword bindings arrive in kwargs as a flat [\name, value, ...] array
-		boundArgs = (kwargs ? []).asDict;
-		argNames = Array.newFrom(this.def.argNames);
-		argNames = argNames.removeAll(boundArgs.keys);
-
-		factory = "{
-			|innerFunc, argsDict|
-			argsDict = innerFunc.def.makeEnvirFromArgs.putAll(argsDict);
-			{
-				%
-				var finalArgsDict = argsDict.copy.putPairs([%]);
-				innerFunc.valueWithEnvir(finalArgsDict);
-			}
-		}".format(
-			argNames.notEmpty.if("|" ++ argNames.join(", ") ++ "|", ""),
-			argNames.collect({
-				|a|
-				"'%', %".format(a, a)
-			}).join(", ")
-		).interpret;
-
-		^factory.(this, boundArgs)
+		^{
+			|...callArgs, callKwargs|
+			var envir = ().putAll(boundArgs);
+			// positional call args fill the remaining names in order
+			remaining.do { |name, i|
+				callArgs[i] !? { envir[name] = callArgs[i] };
+			};
+			// keyword call args override
+			(callKwargs ? []).pairsDo { |name, value| envir[name] = value };
+			// valueWithEnvir supplies the function's own defaults for absent keys
+			innerFunc.valueWithEnvir(envir);
+		}
 	}
 }
