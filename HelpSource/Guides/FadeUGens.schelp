@@ -1,0 +1,298 @@
+TITLE:: Fade UGens
+summary:: Click-free changes for parameters that cannot be modulated smoothly.
+categories:: Libraries>szlib, UGens>Multichannel
+related:: Classes/SmoothOut, Classes/XFade2, Classes/LinXFade2, Classes/SelectX, Overviews/szlib
+
+DESCRIPTION::
+
+Some parameters cannot be modulated smoothly. Jumping a delay time zippers or clicks, a
+link::Classes/Select:: index switches sources abruptly, an output bus moves a signal from one
+speaker to another in a single sample, and a pitch-shift ratio that jumps an octave tears the
+sound. A lag does not help, because the values in between are wrong too.
+
+The fade methods solve this by building the dependent part of the graph strong::twice::. Each
+copy sees a strong::constant:: (latched) value. When the value changes, the copy that is
+currently silent picks up the new value, and the output crossfades over to it. Inside your
+function the value therefore never changes while you can hear it: it only changes in the copy
+that is silent.
+
+table::
+## strong::Method:: || strong::Input:: || strong::Fades when::
+## link::Classes/UGen#-fadeChange:: || a stepped value || the value changes
+## link::Classes/UGen#-fadeTrig:: || a trigger that carries the value || the trigger fires
+## link::Classes/UGen#-fadeSteps:: || a continuous value || continuously, between neighbouring steps of a grid
+## link::Classes/UGen#-fadeChangeFunc:: || a stepped value || the value changes; you get the two gains and do the mixing yourself
+## link::Classes/SmoothOut:: || an output bus || the bus changes
+::
+
+code::
+// a random frequency every half second: crossfaded, not glided or jumped
+(
+{
+	var freq = TExpRand.kr(100, 2000, Impulse.kr(2));
+	freq.fadeChange({ |f| SinOsc.ar(f) * 0.1 }, fadeTime: 0.2) ! 2
+}.play;
+)
+::
+
+SECTION:: Receivers
+
+All the methods are defined on link::Classes/UGen::, link::Classes/SimpleNumber:: and
+link::Classes/ArrayedCollection:::
+
+definitionlist::
+## a UGen
+|| The usual case.
+## an Array of UGens or numbers
+|| Several values that change together. A change in strong::any:: element starts a fade, and
+every element is latched. code::fadeChange:: and code::fadeTrig:: pass the elements to your
+function as separate arguments; code::fadeSteps:: and code::fadeChangeFunc:: pass them as one
+Array.
+## a number (or an Array of numbers only)
+|| A constant never changes, so no crossfade is built at all: code::fadeChange:: and
+code::fadeChangeFunc:: evaluate the function once, which lets the same code work whether a
+parameter is a control or a fixed value. (code::fadeSteps:: and code::fadeTrig:: still build
+both copies; on a constant they simply output the function's value for it.)
+::
+
+SECTION:: Things to know
+
+definitionlist::
+## The graph is built twice
+|| Your function is evaluated twice, so everything it creates exists twice on the server. Keep
+what does not depend on the value outside the function.
+
+## The input should be stepped
+|| code::fadeChange:: and code::fadeChangeFunc:: watch the input with link::Classes/Changed::.
+They are meant for values that jump and then hold: a link::Classes/Latch::, a
+link::Classes/Demand:: sequence, a link::Classes/TRand::, a control set from the language. An
+input that moves continuously (an LFO) changes on every sample, so after the first fade nothing
+more happens. For a continuous input use code::fadeSteps::, or quantize or latch it first.
+
+## A change during a fade is ignored
+|| While a fade is running, further changes are not seen. The output finishes fading to the value
+latched when the fade started, and stays there until the input changes strong::again::. So if a
+value changes faster than code::fadeTime::, some changes are lost (measured: a value stepping
+100 → 200 → 300 with 50 ms between the steps and a 100 ms fade settles on 200, and only moves
+on at the next change). The same holds for code::fadeTrig:: (triggers during a fade are
+ignored) and code::SmoothOut::.
+
+## The first fadeTime is a fade too
+|| When the synth starts, both copies latch the starting value and an (inaudible) fade runs.
+Changes during the first code::fadeTime:: are ignored like any other change during a fade.
+
+## Choosing a crossfader
+|| The default for code::fadeChange:: and code::fadeTrig:: is link::Classes/XFade2::, an
+strong::equal-power:: crossfade, which keeps the loudness of two uncorrelated sounds constant.
+For control values or correlated signals use link::Classes/LinXFade2:: instead: an equal-power
+fade between the constants 100 and 200 peaks at about 207 halfway. Any class whose code::ar::
+and code::kr:: take code::(inA, inB, pan):: (pan -1 is inA, +1 is inB) can be passed as
+code::fadeClass::. The crossfader runs at the rate of what your function returns.
+
+## Control-rate inputs
+|| A control-rate input is watched at control rate, so a fade starts up to one control block
+after the change.
+::
+
+SECTION:: Crossfading delays
+
+The most common use. Changing a delay line's time while it runs clicks or zippers, because the
+read point jumps. Give each delay time its own delay line instead, and crossfade between them.
+The same source and echo go through every example below; only the method changes.
+
+SUBSECTION:: fadeChange: a delay time set from the language
+
+code::
+x = { |time = 0.25|
+	var src = Decay2.ar(Impulse.ar(1), 0.001, 0.2) * PinkNoise.ar;
+	var echo = time.fadeChange({ |t| CombC.ar(src, 1, t, 3) }, fadeTime: 0.2);
+	(src + echo) * 0.2 ! 2
+}.play;
+
+x.set(\time, 0.1);      // no click
+x.set(\time, 0.375);
+x.free;
+::
+
+The old delay line's echoes are faded out together with it. To let them ring out instead, see
+code::fadeChangeFunc:: below.
+
+SUBSECTION:: fadeTrig: a new delay time on every trigger
+
+code::
+{
+	var trig = Impulse.kr(1/2),
+		time = TChoose.kr(trig, [0.1, 0.2, 0.3, 0.5]),
+		src = Decay2.ar(Impulse.ar(1), 0.001, 0.2) * PinkNoise.ar;
+	(src + (time * trig).fadeTrig({ |t| CombC.ar(src, 1, t, 3) }, fadeTime: 0.2)) * 0.2 ! 2
+}.play;
+::
+
+SUBSECTION:: fadeSteps: a delay time that moves continuously
+
+The time moves in 50 ms steps; between two steps both delay times are heard, blended. (Move the
+mouse.)
+
+code::
+{
+	var time = MouseX.kr(0.05, 0.5),
+		src = Decay2.ar(Impulse.ar(1), 0.001, 0.2) * PinkNoise.ar;
+	(src + time.fadeSteps({ |t| CombC.ar(src, 1, t, 3) }, stepSize: 0.05)) * 0.2 ! 2
+}.play;
+::
+
+SUBSECTION:: fadeChangeFunc: fade the input, let the old echoes ring out
+
+Apply the gain to each delay's strong::input::, not its output: the old delay line stops being
+fed but keeps ringing. (Each line is re-used at the change after next, so space the changes
+further apart than the echo tail.)
+
+code::
+x = { |time = 0.25|
+	var src = Decay2.ar(Impulse.ar(1), 0.001, 0.2) * PinkNoise.ar;
+	var echoes = time.fadeChangeFunc({ |gain, t|
+		CombC.ar(src * gain, 1, t.unbubble, 3)
+	}, fadeTime: 0.2);
+	(src + echoes.sum) * 0.2 ! 2
+}.play;
+
+x.set(\time, 0.1);      // the 0.25 s echoes ring out under the new ones
+x.set(\time, 0.375);
+x.free;
+::
+
+SUBSECTION:: SmoothOut: switching the send between two delays
+
+Two delays listen on the two channels of a bus; the source moves its send from one channel to the
+other.
+
+code::
+(
+b = Bus.audio(s, 2);
+~delays = { CombC.ar(In.ar(b, 2), 1, [0.1, 0.375], 3).sum * 0.2 ! 2 }.play(addAction: \addToTail);
+x = { |send = 0|
+	var src = Decay2.ar(Impulse.ar(1), 0.001, 0.2) * PinkNoise.ar;
+	SmoothOut.ar(b.index + send, src, fadeTime: 0.1);
+	src * 0.2 ! 2
+}.play;
+)
+
+x.set(\send, 1);        // into the long delay, no click
+x.set(\send, 0);
+x.free; ~delays.free; b.free;
+::
+
+SECTION:: More examples
+
+SUBSECTION:: fadeChange: several values at once
+
+An Array receiver passes its elements as separate arguments; a change in any of them starts a
+fade.
+
+code::
+x = { |time = 0.25, decay = 3|
+	var src = Decay2.ar(Impulse.ar(1), 0.001, 0.2) * PinkNoise.ar;
+	var echo = [time, decay].fadeChange({ |t, k| CombC.ar(src, 1, t, k) }, fadeTime: 0.2);
+	(src + echo) * 0.2 ! 2
+}.play;
+
+x.set(\time, 0.1, \decay, 8);
+x.free;
+::
+
+SUBSECTION:: fadeChange: switching sources
+
+code::
+(
+{
+	var sources = [Saw.ar(110), Pulse.ar(165), SinOsc.ar(220), PinkNoise.ar],
+		index = Demand.kr(Impulse.kr(1), 0, Dseq([0, 1, 2, 3], inf));
+	index.fadeChange({ |i| Select.ar(i, sources) }, fadeTime: 0.3) * 0.1 ! 2
+}.play;
+)
+::
+
+SUBSECTION:: fadeTrig: a trigger that carries its value
+
+The receiver is both the trigger and the value: it fires when it rises above zero, and the value
+it has at that moment is latched. Multiplying a value by a trigger is the usual way to build such
+a signal. Until the first trigger the function sees 0.
+
+code::
+(
+{
+	var trig = Impulse.kr(4),
+		freq = TExpRand.kr(100, 2000, trig);
+	(freq * trig).fadeTrig({ |f| SinOsc.ar(f) * 0.1 }, fadeTime: 0.1) ! 2
+}.play;
+)
+::
+
+SUBSECTION:: fadeSteps: a continuous control over discrete states
+
+code::fadeSteps:: divides the input's range into steps of code::stepSize::. The function is
+evaluated at the two grid points either side of the input, and the two results are crossfaded
+by where the input lies between them. At a grid point you hear exactly that grid point; halfway
+between two you hear both equally. Each copy is moved to its next grid point only while it is
+silent, so a sweep across many steps stays click-free.
+
+code::
+// a continuous "octave" control: whole octaves are clean PitchShifts,
+// values in between crossfade the two neighbouring octaves
+(
+{
+	var sig = Saw.ar(220, 0.1),
+		octave = SinOsc.kr(1/8).range(-2, 2);
+	octave.fadeSteps({ |oct| PitchShift.ar(sig, 0.2, 2 ** oct) }) ! 2
+}.play;
+)
+
+// morph continuously through a list of sources (like SelectX, but for any graph)
+(
+{
+	var sources = [Saw.ar(110), Pulse.ar(165), SinOsc.ar(220), PinkNoise.ar],
+		pos = LFTri.kr(1/10).range(0, sources.size - 1);
+	pos.fadeSteps({ |i| Select.ar(i, sources) }).sum * 0.1 ! 2
+}.play;
+)
+::
+
+code::fadeSteps:: passes the grid values to the function as strong::one Array:: (a single UGen
+receiver gives a one-element Array), and returns an Array the same way: hence the code::.sum::
+above. Multichannel expansion usually makes this invisible, as in the PitchShift example.
+
+SUBSECTION:: fadeChangeFunc: mixing it yourself
+
+code::fadeChangeFunc:: calls the function twice with a gain and the latched value, and returns
+both results. The gains are linear and always sum to 1; what you do with them is up to you.
+link::Classes/SmoothOut:: is built this way: each copy is an link::Classes/Out:: to its own bus.
+
+code::
+(
+{
+	var freq = TExpRand.kr(100, 1000, Impulse.kr(1)),
+		voices;
+	voices = freq.fadeChangeFunc({ |gain, f|
+		SinOsc.ar(f.unbubble) * gain.squared    // your own fade curve
+	}, fadeTime: 0.5);
+	voices.sum * 0.1 ! 2
+}.play;
+)
+::
+
+SUBSECTION:: Debugging fadeSteps
+
+code::debugFunc:: is called while the graph is built with the internal signals, so you can
+code::poll:: or plot them.
+
+code::
+(
+{
+	var x = Line.kr(0, 4, 4);
+	x.fadeSteps({ |v| v }, debugFunc: { |value, base, offset, fade, gridA, gridB|
+		[value, fade, gridA, gridB].poll(8, ["value", "fade", "gridA", "gridB"]);
+	});
+	Silent.ar
+}.play;
+)
+::

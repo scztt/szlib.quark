@@ -1,0 +1,41 @@
+INSTANCEMETHODS::
+
+SUBSECTION:: Crossfading changes (szlib)
+
+The link::Guides/FadeUGens:: methods, on a constant. A constant never changes, so these let code
+written for a control also work when the parameter is a fixed number. Full documentation is on
+link::Classes/UGen#-fadeChange::.
+
+METHOD:: fadeChange
+A number never changes: no crossfade is built, and code::func.value(this):: is returned.
+See link::Classes/UGen#-fadeChange::.
+
+ARGUMENT:: func
+ARGUMENT:: fadeTime
+ARGUMENT:: fadeClass
+
+METHOD:: fadeChangeFunc
+No crossfade is built: code::func.value(1, [this]):: is returned (a single result, not a pair).
+See link::Classes/UGen#-fadeChangeFunc::.
+
+ARGUMENT:: func
+ARGUMENT:: fadeTime
+
+METHOD:: fadeTrig
+Builds the usual two copies; the output is the function's value for this number.
+See link::Classes/UGen#-fadeTrig::.
+
+ARGUMENT:: func
+ARGUMENT:: fadeTime
+ARGUMENT:: fadeClass
+
+METHOD:: fadeSteps
+The number is wrapped in a link::Classes/DC:: and the usual graph is built, so a number between
+two grid points outputs the blend of the function's values at them (code::4.5.fadeSteps({ |x| x * 2 }):: is 9).
+See link::Classes/UGen#-fadeSteps::.
+
+ARGUMENT:: func
+ARGUMENT:: stepSize
+ARGUMENT:: fadeClass
+ARGUMENT:: warp
+ARGUMENT:: debugFunc

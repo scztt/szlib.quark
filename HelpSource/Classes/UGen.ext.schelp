@@ -1,0 +1,152 @@
+INSTANCEMETHODS::
+
+SUBSECTION:: Crossfading changes (szlib)
+
+Build part of a graph twice and crossfade between the copies when a value changes, so that
+parameters that cannot be modulated smoothly (delay times, Select indices, buses, pitch ratios)
+change without a click. See link::Guides/FadeUGens:: for the overview and the caveats. The
+same methods exist on link::Classes/SimpleNumber#-fadeChange#SimpleNumber:: and
+link::Classes/ArrayedCollection#-fadeChange#ArrayedCollection::.
+
+METHOD:: fadeChange
+Whenever the receiver changes, crossfade to a fresh copy of code::func:: evaluated with the new
+value. The receiver should be stepped (it jumps, then holds). A change that arrives during a
+fade is ignored; see link::Guides/FadeUGens::.
+
+ARGUMENT:: func
+A function that builds the dependent part of the graph. It is called twice, each time with
+the latched (constant) value of the receiver.
+
+ARGUMENT:: fadeTime
+The length of the crossfade, in seconds.
+
+ARGUMENT:: fadeClass
+The crossfader: a class whose code::ar:: / code::kr:: take code::(inA, inB, pan)::.
+link::Classes/XFade2:: (the default) is equal-power, for uncorrelated audio; use
+link::Classes/LinXFade2:: for control values or correlated signals.
+
+returns:: The crossfaded output of the two copies.
+
+DISCUSSION::
+The most common use: a delay whose time jumps. Changing a delay time directly clicks or zippers;
+here each delay time gets its own delay line, and the output crossfades between them. The old
+line's echoes are faded out with it.
+
+code::
+x = { |time = 0.25|
+	var src = Decay2.ar(Impulse.ar(1), 0.001, 0.2) * PinkNoise.ar;
+	var echo = time.fadeChange({ |t| CombC.ar(src, 1, t, 3) }, fadeTime: 0.2);
+	(src + echo) * 0.2 ! 2
+}.play;
+
+x.set(\time, 0.1);      // no click
+x.set(\time, 0.375);
+x.free;
+::
+
+METHOD:: fadeTrig
+Like link::#-fadeChange::, but the receiver is a trigger that carries its value: a fade starts
+when it rises above zero, and the value it has at that moment is latched. Until the first trigger
+code::func:: sees 0. Triggers during a fade are ignored.
+
+ARGUMENT:: func
+As for link::#-fadeChange::.
+
+ARGUMENT:: fadeTime
+As for link::#-fadeChange::.
+
+ARGUMENT:: fadeClass
+As for link::#-fadeChange::.
+
+returns:: The crossfaded output of the two copies.
+
+DISCUSSION::
+Multiplying a value by a trigger is the usual way to build the receiver. This fades to a new
+delay time every two seconds, even when the new time happens to equal the old one.
+
+code::
+{
+	var trig = Impulse.kr(1/2),
+		time = TChoose.kr(trig, [0.1, 0.2, 0.3, 0.5]),
+		src = Decay2.ar(Impulse.ar(1), 0.001, 0.2) * PinkNoise.ar;
+	(src + (time * trig).fadeTrig({ |t| CombC.ar(src, 1, t, 3) }, fadeTime: 0.2)) * 0.2 ! 2
+}.play;
+::
+
+METHOD:: fadeSteps
+For a strong::continuous:: receiver. The receiver's range is divided into steps of
+code::stepSize::; code::func:: is evaluated at the two grid points either side of the
+receiver, and the results are crossfaded by where it lies between them. On a grid point you
+hear exactly that grid point. Each copy only moves to another grid point while it is silent, so
+a sweep across many steps is click-free.
+
+ARGUMENT:: func
+A function called twice, each time with strong::one Array:: of grid values (multiples of
+code::stepSize::), one per receiver element: a single UGen receiver gives a one-element Array.
+
+ARGUMENT:: stepSize
+The spacing of the grid, in the receiver's units.
+
+ARGUMENT:: fadeClass
+The crossfader, as for link::#-fadeChange::, or a Function code::{ |a, b, fade| ... }:: where
+code::fade:: runs from -1 (all code::a::) to 1 (all code::b::). The default is
+link::Classes/LinXFade2::, so a linear function of the input comes out unchanged.
+
+ARGUMENT:: warp
+The shape of the crossfade between two neighbouring steps, as a link::Classes/ControlSpec:: warp:
+a curve number (0, the default, is linear) or a warp name such as code::\sin::.
+
+ARGUMENT:: debugFunc
+An optional function, called while the graph is built with the internal signals
+code::(value, base, offset, fade, gridA, gridB)::: the input, its grid position split into an
+even base and an offset (both in steps), the crossfade position (-1..1), and the grid values
+currently fed to the copy at pan -1 and at pan +1. Use it to code::poll:: or plot them.
+
+returns:: An Array, one crossfaded output per receiver element.
+
+DISCUSSION::
+A delay time that moves continuously: it steps in 50 ms increments, and between two steps
+you hear both delay times blended. (Move the mouse.)
+
+code::
+{
+	var time = MouseX.kr(0.05, 0.5),
+		src = Decay2.ar(Impulse.ar(1), 0.001, 0.2) * PinkNoise.ar;
+	(src + time.fadeSteps({ |t| CombC.ar(src, 1, t, 3) }, stepSize: 0.05)) * 0.2 ! 2
+}.play;
+::
+
+METHOD:: fadeChangeFunc
+Like link::#-fadeChange::, but the mixing is left to you: code::func:: is called twice with a
+gain and the latched value, and both results are returned. The gains are linear and always sum
+to 1. link::Classes/SmoothOut:: is built on this.
+
+ARGUMENT:: func
+A function code::{ |gain, value| ... }::. code::gain:: is a signal going 0 → 1 (or 1 → 0)
+over the fade; code::value:: is the latched receiver as an Array (one element per receiver
+element, so a single UGen gives a one-element Array; code::unbubble:: it if needed).
+
+ARGUMENT:: fadeTime
+The length of the crossfade, in seconds.
+
+returns:: An Array of the two results of code::func::. For a constant receiver, code::func:: is
+called once with a gain of 1, and its single result is returned.
+
+DISCUSSION::
+Applying the gain to the strong::input:: of each delay rather than its output lets the old
+delay's echoes ring out instead of being cut at the end of the fade. (Each copy is re-used at the
+change after next, so space the changes further apart than the echo tail.)
+
+code::
+x = { |time = 0.25|
+	var src = Decay2.ar(Impulse.ar(1), 0.001, 0.2) * PinkNoise.ar;
+	var echoes = time.fadeChangeFunc({ |gain, t|
+		CombC.ar(src * gain, 1, t.unbubble, 3)
+	}, fadeTime: 0.2);
+	(src + echoes.sum) * 0.2 ! 2
+}.play;
+
+x.set(\time, 0.1);      // the 0.25 s echoes ring out under the new ones
+x.set(\time, 0.375);
+x.free;
+::

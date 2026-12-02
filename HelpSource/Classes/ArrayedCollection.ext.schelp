@@ -1,0 +1,60 @@
+INSTANCEMETHODS::
+
+SUBSECTION:: Crossfading changes (szlib)
+
+The link::Guides/FadeUGens:: methods on several values at once (UGens or numbers). Every element
+is latched together, and a change in strong::any:: element starts a fade. These are the
+implementations the UGen and number versions forward to; full documentation is on
+link::Classes/UGen#-fadeChange::.
+
+If every element is a number, code::fadeChange:: and code::fadeChangeFunc:: build no crossfade
+and evaluate code::func:: once.
+
+METHOD:: fadeChange
+code::func:: is called with the elements as separate arguments.
+See link::Classes/UGen#-fadeChange::.
+
+ARGUMENT:: func
+ARGUMENT:: fadeTime
+ARGUMENT:: fadeClass
+
+DISCUSSION::
+code::
+// a delay whose time and feedback both jump: one fade covers both
+x = { |time = 0.25, decay = 3|
+	var src = Decay2.ar(Impulse.ar(1), 0.001, 0.2) * PinkNoise.ar;
+	var echo = [time, decay].fadeChange({ |t, k| CombC.ar(src, 1, t, k) }, fadeTime: 0.2);
+	(src + echo) * 0.2 ! 2
+}.play;
+
+x.set(\time, 0.1, \decay, 8);
+x.free;
+::
+
+METHOD:: fadeTrig
+A fade starts when the strong::sum:: of the elements rises above zero; every element is
+latched then. code::func:: is called with the elements as separate arguments.
+See link::Classes/UGen#-fadeTrig::.
+
+ARGUMENT:: func
+ARGUMENT:: fadeTime
+ARGUMENT:: fadeClass
+ARGUMENT:: values
+Unused.
+
+METHOD:: fadeSteps
+code::func:: is called with one Array of grid values, one per element, and one crossfaded
+output per element is returned. See link::Classes/UGen#-fadeSteps::.
+
+ARGUMENT:: func
+ARGUMENT:: stepSize
+ARGUMENT:: fadeClass
+ARGUMENT:: warp
+ARGUMENT:: debugFunc
+
+METHOD:: fadeChangeFunc
+code::func:: is called with a gain and the latched elements as one Array.
+See link::Classes/UGen#-fadeChangeFunc::.
+
+ARGUMENT:: func
+ARGUMENT:: fadeTime

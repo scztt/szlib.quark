@@ -1,0 +1,84 @@
+CLASS:: SmoothOut
+summary:: An Out whose bus can change without a click.
+categories:: UGens>InOut, Libraries>szlib
+related:: Classes/Out, Guides/FadeUGens, Classes/UGen#-fadeChangeFunc
+
+DESCRIPTION::
+
+Writes a signal to a bus, like link::Classes/Out::. When code::bus:: changes, the signal is
+crossfaded from the old bus to the new one over code::fadeTime:: instead of jumping there in a
+single sample. Useful for re-routing a running synth: moving a voice between speakers, or
+switching an effect send.
+
+The crossfade is linear, and the two gains always sum to 1, so a signal that ends up on the same
+output passes through at constant level. Measured with a 20 ms fade: 0.883 / 0.117 a quarter
+of the way through, 0.133 / 0.867 at three quarters.
+
+SmoothOut is built on link::Classes/UGen#-fadeChangeFunc::: it creates two
+link::Classes/Out::s, each with its own latched bus number. The notes in link::Guides/FadeUGens::
+apply. In particular, a bus change that arrives while a fade is still running is ignored: the
+signal stays on the bus it was fading to until the bus changes again.
+
+A constant code::bus:: makes a single plain link::Classes/Out::.
+
+CLASSMETHODS::
+
+METHOD:: ar
+Write an audio-rate signal.
+
+ARGUMENT:: bus
+The index of the bus to write to, as for link::Classes/Out::. Usually a control; it should be
+stepped (set from the language, a link::Classes/Latch::, a link::Classes/Demand:: sequence),
+not continuously moving.
+
+ARGUMENT:: sig
+The signal to write. An Array writes consecutive buses starting at code::bus::, as for
+link::Classes/Out::.
+
+ARGUMENT:: fadeTime
+The length of the crossfade between buses, in seconds.
+
+returns:: Nothing useful, as for link::Classes/Out::.
+
+METHOD:: kr
+Write a control-rate signal. Arguments as for link::#*ar::.
+
+EXAMPLES::
+
+code::
+(
+SynthDef(\smoothOutDemo, {
+	var bus = \bus.kr(0);
+	SmoothOut.ar(bus, SinOsc.ar(220) * 0.1, fadeTime: 0.05);
+}).add;
+)
+
+x = Synth(\smoothOutDemo);
+x.set(\bus, 1);    // moves to the right speaker over 50 ms, without a click
+x.set(\bus, 0);
+x.free;
+
+// switching an effect send between two delays without a click
+(
+b = Bus.audio(s, 2);
+~delays = { CombC.ar(In.ar(b, 2), 1, [0.1, 0.375], 3).sum * 0.2 ! 2 }.play(addAction: \addToTail);
+x = { |send = 0|
+	var src = Decay2.ar(Impulse.ar(1), 0.001, 0.2) * PinkNoise.ar;
+	SmoothOut.ar(b.index + send, src, fadeTime: 0.1);   // send to channel 0 or 1 of b
+	src * 0.2 ! 2
+}.play;
+)
+
+x.set(\send, 1);    // into the long delay
+x.set(\send, 0);    // back to the short one
+x.free; ~delays.free; b.free;
+
+// a stereo voice wandering between the outputs of a 4-channel system
+(
+{
+	var bus = Demand.kr(Impulse.kr(1/2), 0, Drand([0, 1, 2], inf));
+	SmoothOut.ar(bus, Saw.ar([110, 111]) * 0.05, fadeTime: 0.5);
+	Silent.ar
+}.play;
+)
+::

@@ -61,4 +61,18 @@ UnitTest2("szlib", { |test|
 		};
 	};
 
+	test.section("Symbol.asSynthDesc") {
+		test.section("answers the desc registered under that name") {
+			var name = ("szlib_asSynthDesc_" ++ UniqueID.next).asSymbol;
+			SynthDef(name, { Out.ar(\out.kr(0), DC.ar(0)) }).add;
+			test.identical(name.asSynthDesc, SynthDescLib.default[name], "same object as the default lib's");
+			test.equals(name.asSynthDesc.name.asSymbol, name, "the desc carries that name");
+			SynthDescLib.default.removeAt(name);
+		};
+
+		test.section("answers nil for an unknown name") {
+			test.valueIsNil(\szlib_no_such_def.asSynthDesc, "unregistered name");
+		};
+	};
+
 }).runOrAdd;

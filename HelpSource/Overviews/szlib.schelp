@@ -63,8 +63,39 @@ sig = SinOsc.ar([440, 550]).assertChannels(2);
 )
 ::
 
+SECTION:: Symbol.asSynthDesc
+
+The link::Classes/SynthDesc:: registered under this name in the default
+link::Classes/SynthDescLib::, or nil if there is none.
+
+code::
+\default.asSynthDesc;               // a SynthDesc
+\default.asSynthDesc.controlNames;  // its control names
+\noSuchDef.asSynthDesc;             // nil
+::
+
+SECTION:: Fade UGens
+
+code::fadeChange::, code::fadeTrig::, code::fadeSteps:: and code::fadeChangeFunc:: (on UGens,
+numbers and Arrays) build part of a graph twice and crossfade between the two copies when a value
+changes, so parameters that cannot be modulated smoothly (delay times, Select indices, output
+buses) change without a click. link::Classes/SmoothOut:: is an code::Out:: whose bus can change
+the same way. See link::Guides/FadeUGens::.
+
+code::
+x = { |time = 0.25|
+	var src = Decay2.ar(Impulse.ar(1), 0.001, 0.2) * PinkNoise.ar;
+	var echo = time.fadeChange({ |t| CombC.ar(src, 1, t, 3) }, fadeTime: 0.2);
+	(src + echo) * 0.2 ! 2
+}.play;
+
+x.set(\time, 0.1);      // the delay time jumps without a click
+x.free;
+::
+
 SECTION:: See also
 
 The same documentation is attached to the individual methods via
-link::Classes/Function#-partialApplication:: and
-link::Classes/Object#-assertChannels::.
+link::Classes/Function#-partialApplication::,
+link::Classes/Object#-assertChannels:: and
+link::Classes/UGen#-fadeChange::.
